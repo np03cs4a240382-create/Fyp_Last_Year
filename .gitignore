@@ -17,6 +17,7 @@ out/
 dist/
 build/
 coverage/
+next-env.d.ts
 
 # Logs
 npm-debug.log*
