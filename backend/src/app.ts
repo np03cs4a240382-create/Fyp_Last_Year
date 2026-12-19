@@ -1,6 +1,9 @@
 import express from 'express';
 import cors from 'cors';
 import { loadConfig } from './config.js';
+import { authRouter } from './auth/routes.js';
+import { reportsRouter } from './reports/routes.js';
+import { moderationRouter } from './moderation/routes.js';
 
 export function createApp() {
   const config = loadConfig();
@@ -16,6 +19,10 @@ export function createApp() {
       env: config.nodeEnv,
     });
   });
+
+  app.use('/api/auth', authRouter);
+  app.use('/api/reports', reportsRouter);
+  app.use('/api/moderation', moderationRouter);
 
   return app;
 }
