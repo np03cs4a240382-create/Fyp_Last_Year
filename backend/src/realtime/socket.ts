@@ -32,3 +32,7 @@ export function emitReportReply(reportId: string, reply: unknown): void {
 export function emitReportStatus(reportId: string, status: string): void {
   io?.to(`report:${reportId}`).emit('report:status', { reportId, status });
 }
+
+export function emitNoteCorrection(noteId: string, correction: unknown): void {
+  io?.to(`note:${noteId}`).emit('note:correction', correction);
+}

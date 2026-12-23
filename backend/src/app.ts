@@ -4,6 +4,7 @@ import { loadConfig } from './config.js';
 import { authRouter } from './auth/routes.js';
 import { reportsRouter } from './reports/routes.js';
 import { moderationRouter } from './moderation/routes.js';
+import { notesRouter } from './notes/routes.js';
 
 export function createApp() {
   const config = loadConfig();
@@ -23,6 +24,7 @@ export function createApp() {
   app.use('/api/auth', authRouter);
   app.use('/api/reports', reportsRouter);
   app.use('/api/moderation', moderationRouter);
+  app.use('/api/notes', notesRouter);
 
   return app;
 }

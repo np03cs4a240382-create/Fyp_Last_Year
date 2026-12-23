@@ -64,6 +64,49 @@ export interface ModerationLogRecord {
   createdAt: string;
 }
 
+export interface NoteRecord {
+  noteId: string;
+  title: string;
+  moduleCode: string;
+  currentVersion: number;
+  pseudonymId: string;
+  isFlagged: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface NoteVersionRecord {
+  versionId: string;
+  noteId: string;
+  versionNumber: number;
+  content: string;
+  createdByPseudonymId: string;
+  createdAt: string;
+}
+
+export interface NoteCorrectionRecord {
+  correctionId: string;
+  noteId: string;
+  versionNumber: number;
+  anchorText: string;
+  startOffset: number;
+  endOffset: number;
+  suggestion: string;
+  reason: string;
+  status: 'open' | 'accepted' | 'rejected';
+  pseudonymId: string;
+  resolvedByPseudonymId?: string;
+  createdAt: string;
+  resolvedAt?: string;
+}
+
+export interface NoteReviewRecord {
+  reviewId: string;
+  noteId: string;
+  pseudonymId: string;
+  createdAt: string;
+}
+
 export const db = {
   users: new Map<string, UserRecord>(),
   pseudonyms: new Map<string, PseudonymRecord>(),
@@ -72,6 +115,10 @@ export const db = {
   flags: [] as AbuseFlagRecord[],
   moderationLogs: [] as ModerationLogRecord[],
   otpCodes: new Map<string, { code: string; expiresAt: number; attempts: number }>(),
+  notes: new Map<string, NoteRecord>(),
+  noteVersions: [] as NoteVersionRecord[],
+  noteCorrections: new Map<string, NoteCorrectionRecord>(),
+  noteReviews: [] as NoteReviewRecord[],
 };
 
 export function resetDb(): void {
@@ -82,4 +129,8 @@ export function resetDb(): void {
   db.flags = [];
   db.moderationLogs = [];
   db.otpCodes.clear();
+  db.notes.clear();
+  db.noteVersions = [];
+  db.noteCorrections.clear();
+  db.noteReviews = [];
 }
