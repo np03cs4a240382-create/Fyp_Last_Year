@@ -42,3 +42,14 @@ CREATE TABLE IF NOT EXISTS moderation_logs (
 ALTER TABLE users ENABLE ROW LEVEL SECURITY;
 ALTER TABLE pseudonyms ENABLE ROW LEVEL SECURITY;
 ALTER TABLE moderation_logs ENABLE ROW LEVEL SECURITY;
+
+-- Deny all direct client/anon reads on identity and moderation tables;
+-- only the backend service role (and authorised RPCs) may access them.
+DROP POLICY IF EXISTS deny_all_users ON users;
+CREATE POLICY deny_all_users ON users FOR ALL USING (FALSE);
+
+DROP POLICY IF EXISTS deny_all_pseudonyms ON pseudonyms;
+CREATE POLICY deny_all_pseudonyms ON pseudonyms FOR ALL USING (FALSE);
+
+DROP POLICY IF EXISTS deny_all_moderation_logs ON moderation_logs;
+CREATE POLICY deny_all_moderation_logs ON moderation_logs FOR ALL USING (FALSE);
