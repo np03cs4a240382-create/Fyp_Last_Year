@@ -92,6 +92,12 @@ notesRouter.get('/:id', requireAuth, (req, res) => {
     .map((c) => ({
       ...c,
       authorHandle: db.pseudonyms.get(c.pseudonymId)?.handle ?? 'Anonymous',
+      replies: db.noteCorrectionReplies
+        .filter((r) => r.correctionId === c.correctionId)
+        .map((r) => ({
+          ...r,
+          authorHandle: db.pseudonyms.get(r.pseudonymId)?.handle ?? 'Anonymous',
+        })),
     }));
 
   const reviewCount = db.noteReviews.filter((r) => r.noteId === noteId).length;
@@ -154,6 +160,34 @@ notesRouter.post('/:id/corrections', requireAuth, (req: AuthenticatedRequest, re
   db.noteCorrections.set(correctionId, correction);
   emitNoteCorrection(noteId, correction);
   res.status(201).json(correction);
+});
+
+// Reply inside a correction thread
+notesRouter.post('/:id/corrections/:correctionId/replies', requireAuth, (req: AuthenticatedRequest, res) => {
+  const noteId = String(req.params.id);
+  const correctionId = String(req.params.correctionId);
+  const correction = db.noteCorrections.get(correctionId);
+
+  if (!correction || correction.noteId !== noteId) {
+    res.status(404).json({ error: 'Correction not found' });
+    return;
+  }
+
+  const { content } = req.body as { content?: string };
+  if (!content?.trim()) {
+    res.status(400).json({ error: 'Reply content is required' });
+    return;
+  }
+
+  const reply = {
+    replyId: randomUUID(),
+    correctionId,
+    content: content.trim(),
+    pseudonymId: req.session!.pseudonymId,
+    createdAt: new Date().toISOString(),
+  };
+  db.noteCorrectionReplies.push(reply);
+  res.status(201).json(reply);
 });
 
 // Accept or reject a correction; accepting creates a new note version

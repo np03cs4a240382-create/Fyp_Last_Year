@@ -59,6 +59,18 @@ describe('Notes module: upload, inline corrections, versioning, and reviews', ()
       .set('Authorization', `Bearer ${r1}`);
     expect(detail.body.versions.length).toBe(2);
 
+    const replyRes = await request(app)
+      .post(`/api/notes/${noteId}/corrections/${corrRes.body.correctionId}/replies`)
+      .set('Authorization', `Bearer ${r2}`)
+      .send({ content: 'Good catch, SHA-256 is much safer.' });
+    expect(replyRes.status).toBe(201);
+
+    const flagRes = await request(app)
+      .post(`/api/notes/${noteId}/flag`)
+      .set('Authorization', `Bearer ${r2}`);
+    expect(flagRes.status).toBe(200);
+    expect(flagRes.body.flagged).toBe(true);
+
     await request(app).post(`/api/notes/${noteId}/review`).set('Authorization', `Bearer ${r1}`);
     await request(app).post(`/api/notes/${noteId}/review`).set('Authorization', `Bearer ${r2}`);
     const third = await request(app).post(`/api/notes/${noteId}/review`).set('Authorization', `Bearer ${r3}`);

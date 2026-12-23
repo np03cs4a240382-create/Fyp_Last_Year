@@ -100,6 +100,14 @@ export interface NoteCorrectionRecord {
   resolvedAt?: string;
 }
 
+export interface NoteCorrectionReplyRecord {
+  replyId: string;
+  correctionId: string;
+  content: string;
+  pseudonymId: string;
+  createdAt: string;
+}
+
 export interface NoteReviewRecord {
   reviewId: string;
   noteId: string;
@@ -118,6 +126,7 @@ export const db = {
   notes: new Map<string, NoteRecord>(),
   noteVersions: [] as NoteVersionRecord[],
   noteCorrections: new Map<string, NoteCorrectionRecord>(),
+  noteCorrectionReplies: [] as NoteCorrectionReplyRecord[],
   noteReviews: [] as NoteReviewRecord[],
 };
 
@@ -132,5 +141,6 @@ export function resetDb(): void {
   db.notes.clear();
   db.noteVersions = [];
   db.noteCorrections.clear();
+  db.noteCorrectionReplies = [];
   db.noteReviews = [];
 }

@@ -20,6 +20,18 @@ export function initSocket(httpServer: HttpServer, corsOrigin: string): SocketIO
         socket.leave(`report:${reportId}`);
       }
     });
+
+    socket.on('note:join', (noteId: string) => {
+      if (typeof noteId === 'string' && noteId.trim()) {
+        socket.join(`note:${noteId}`);
+      }
+    });
+
+    socket.on('note:leave', (noteId: string) => {
+      if (typeof noteId === 'string' && noteId.trim()) {
+        socket.leave(`note:${noteId}`);
+      }
+    });
   });
 
   return io;
