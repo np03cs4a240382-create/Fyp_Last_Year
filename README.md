@@ -4,29 +4,69 @@ A cryptographically decoupled pseudonymous campus reporting and peer-reviewed ac
 
 - **Student:** Nishan Gurung (ID: 2517266, Group: L6CG4)
 - **Supervisor:** Sarayu Gautam
+- **Last Updated:** 2026-12-22
+
+---
 
 ## Tech Stack
-- **Frontend:** Next.js (App Router, TypeScript)
-- **Backend:** Node.js + Express (TypeScript, Vitest)
-- **Database:** PostgreSQL via Supabase
-- **Real-Time:** Socket.io (planned)
-- **Auth & Crypto:** JWT, bcrypt, Node `crypto` (keyed HMAC)
+- **Frontend:** Next.js 15 (App Router, TypeScript)
+- **Backend:** Node.js + Express (TypeScript, Socket.io, Vitest)
+- **Database:** PostgreSQL via Supabase (SQL migrations + Row-Level Security)
+- **Auth & Crypto:** Short-lived JWT + Refresh tokens (`HS256`), `scrypt` password hashing, keyed HMAC-SHA256, AES-256-GCM (`sealed_user_ref`)
+
+---
+
+## What Has Been Done Till Date (`2026-12-22`)
+
+### 1. Monorepo & CI Setup (`CHUP id 20`)
+- Initialised `Fyp_Last_Year` with separate `frontend/` and `backend/` TypeScript projects.
+- Added `.env.example`, `.gitignore`, GitHub issue/PR templates, and `.github/workflows/ci.yml`.
+
+### 2. Design & Security Documentation (`CHUP ids 8, 15`)
+- **Identity Decoupling Decision** (`docs/design/decisions/01-identity-decoupling-model.md`):
+  - Dropped plain `user_id` from `pseudonyms`; replaced with `sealed_user_ref` (AES-256-GCM, `reveal_key` outside DB).
+  - Keyed HMAC-SHA256 (`identity_key` outside DB) for persistent pseudonyms.
+  - Throwaway pseudonyms are random per session, yet revealable under two-person approval + `moderation_logs`.
+- **STRIDE Threat Model** (`docs/design/threat-model.md`):
+  - Analysed Spoofing, Tampering, Repudiation, Information Disclosure, Denial of Service, and Elevation of Privilege with mapped mitigations.
+
+### 3. Database Migrations (`CHUP ids 21, 27, 32`)
+- `database/migrations/001_identity_and_access.sql`: `users`, `pseudonyms`, `moderation_logs`, and Row-Level Security (`deny_all_*` policies).
+- `database/migrations/002_reporting_module.sql`: `reports`, `report_replies`, and `abuse_flags` referencing `pseudonym_id` only.
+
+### 4. Backend APIs, Real-Time & Tests (`CHUP ids 22–41`)
+- **Identity & Auth** (`backend/src/crypto/identity.ts`, `backend/src/auth/`):
+  - `@heraldcollege.edu.np` email registration & rate-limited OTP verification.
+  - Login supporting `persistent` and `throwaway` pseudonyms.
+  - Short-lived JWT access tokens + `/api/auth/refresh` endpoint + `requireRole` middleware.
+- **Reporting & Moderation** (`backend/src/reports/`, `backend/src/moderation/`):
+  - Create/list pseudonymous reports with categories (`facilities`, `assessment`, `harassment`, `teacher_feedback`, `other`).
+  - Threaded replies (`GET/POST /api/reports/:id/replies`) and duplicate-safe abuse flagging (`POST /api/reports/:id/flag`).
+  - Moderator actions (`status_change`, `dismiss`, `hide`, `escalate`) with mandatory `moderation_logs` entries.
+  - Two-person authorised identity reveal (`POST /api/moderation/reveal`).
+- **Real-Time** (`backend/src/realtime/socket.ts`):
+  - Socket.io server emitting `report:reply` and `report:status` events per report room.
+- **Tests:** `npm test` passing (**3 test files, 8/8 tests**, including DB-only linking attack checks).
+
+### 5. Frontend Pages (`CHUP ids 23–38`)
+- `/auth` — Register, OTP verification, and login (persistent/throwaway pseudonym selector).
+- `/reports` — Submit reports, view status, expand/post threaded replies, and flag abuse.
+- `/moderation` — Review flagged reports, update status, dismiss/hide/escalate, view audit logs, and execute two-person reveals.
+
+---
 
 ## Repository Structure
 - `frontend/` — Next.js App Router application
-- `backend/` — Express API server
-- `database/migrations/` — Planned PostgreSQL schema & migrations
-- `docs/` — Backlog, design decisions, threat model, ethics, survey, weekly logs, and report placeholders
+- `backend/` — Express + Socket.io API server
+- `database/migrations/` — PostgreSQL migrations & RLS policies
+- `docs/design/` — Identity decoupling decision & STRIDE threat model
+
+---
 
 ## Getting Started
 
-### Prerequisites
-- Node.js 20+ and npm
-
 ### 1. Environment Variables
-Copy `.env.example` to `.env` in the root (and/or inside `backend/` and `frontend/` as needed) and fill in your local values. Never commit `.env` files.
-
-> **Supabase setup note:** Create a Supabase project, copy the PostgreSQL connection string into `DATABASE_URL` and the project URL into `SUPABASE_URL`.
+Copy `.env.example` to `.env` and fill in local values. Never commit `.env` files.
 
 ### 2. Backend (`backend/`)
 ```bash
@@ -47,11 +87,3 @@ npm run dev
 ```
 - Lint: `npm run lint`
 - Build: `npm run build`
-
-## Sprint Plan (24 Weeks: 30 Nov 2026 – 14 May 2027)
-- **Sprint 0 (Weeks 1–3):** Research & Planning (`2026-11-30` to `2026-12-18`)
-- **Sprint 1 (Weeks 4–6):** Identity & Access (`2026-12-21` to `2027-01-08`)
-- **Sprint 2 (Weeks 7–12):** Reporting Module (`2027-01-11` to `2027-02-19`)
-- **Sprint 3 (Weeks 13–17):** Notes Module (`2027-02-22` to `2027-03-26`)
-- **Sprint 4 (Weeks 18–20):** Campus Utilities — added scope (`2027-03-29` to `2027-04-16`)
-- **Sprint 5 (Weeks 21–24):** Testing & Delivery (`2027-04-19` to `2027-05-14`)
