@@ -11,6 +11,7 @@ export default function HomePage() {
       <nav style={{ display: 'flex', gap: '1rem', marginTop: '1.5rem' }}>
         <Link href="/auth">Login / Register</Link>
         <Link href="/reports">Reports</Link>
+        <Link href="/notes">Notes</Link>
         <Link href="/moderation">Moderation</Link>
       </nav>
     </main>
