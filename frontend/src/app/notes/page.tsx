@@ -24,6 +24,13 @@ interface NoteVersion {
   createdAt: string;
 }
 
+interface CorrectionReply {
+  replyId: string;
+  content: string;
+  authorHandle: string;
+  createdAt: string;
+}
+
 interface NoteCorrection {
   correctionId: string;
   versionNumber: number;
@@ -32,6 +39,7 @@ interface NoteCorrection {
   reason: string;
   status: 'open' | 'accepted' | 'rejected';
   authorHandle: string;
+  replies?: CorrectionReply[];
 }
 
 interface NoteDetail extends NoteSummary {
@@ -48,6 +56,7 @@ export default function NotesPage() {
   const [anchorText, setAnchorText] = useState('');
   const [suggestion, setSuggestion] = useState('');
   const [reason, setReason] = useState('');
+  const [replyText, setReplyText] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
 
   async function loadNotes() {
@@ -72,6 +81,13 @@ export default function NotesPage() {
   useEffect(() => {
     loadNotes();
   }, []);
+
+  function handleTextSelect() {
+    const picked = window.getSelection()?.toString().trim();
+    if (picked) {
+      setAnchorText(picked);
+    }
+  }
 
   async function handleCreateNote(e: React.FormEvent) {
     e.preventDefault();
@@ -120,13 +136,30 @@ export default function NotesPage() {
     }
   }
 
-  async function handleResolve(correctionId: 'accepted' | 'rejected', id: string) {
+  async function handleReplyCorrection(correctionId: string) {
+    if (!selected) return;
+    const text = replyText[correctionId]?.trim();
+    if (!text) return;
+    setError('');
+    try {
+      await apiFetch(`/api/notes/${selected.noteId}/corrections/${correctionId}/replies`, {
+        method: 'POST',
+        body: JSON.stringify({ content: text }),
+      });
+      setReplyText((prev) => ({ ...prev, [correctionId]: '' }));
+      await openNote(selected.noteId);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }
+
+  async function handleResolve(decision: 'accepted' | 'rejected', id: string) {
     if (!selected) return;
     setError('');
     try {
       await apiFetch(`/api/notes/${selected.noteId}/corrections/${id}`, {
         method: 'PATCH',
-        body: JSON.stringify({ decision: correctionId }),
+        body: JSON.stringify({ decision }),
       });
       await openNote(selected.noteId);
       await loadNotes();
@@ -139,6 +172,17 @@ export default function NotesPage() {
     setError('');
     try {
       await apiFetch(`/api/notes/${noteId}/review`, { method: 'POST' });
+      await openNote(noteId);
+      await loadNotes();
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }
+
+  async function handleFlag(noteId: string) {
+    setError('');
+    try {
+      await apiFetch(`/api/notes/${noteId}/flag`, { method: 'POST' });
       await openNote(noteId);
       await loadNotes();
     } catch (err) {
@@ -169,6 +213,7 @@ export default function NotesPage() {
               <span>{n.moduleCode} · {n.authorHandle} · v{n.currentVersion}</span>
               <span>
                 {n.isReviewed ? 'Reviewed' : `${n.reviewCount}/3 reviews`} · {n.openCorrectionCount} open corrections
+                {n.isFlagged ? ' · Flagged' : ''}
               </span>
             </div>
             <h3 style={{ margin: '0.5rem 0' }}>{n.title}</h3>
@@ -179,18 +224,27 @@ export default function NotesPage() {
 
       {selected && (
         <section style={{ marginTop: '2rem', padding: '1rem', border: '1px solid #ccc', borderRadius: '8px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
             <h2>{selected.title} (v{selected.currentVersion})</h2>
-            <button type="button" onClick={() => handleReview(selected.noteId)}>Mark Reviewed ({selected.reviewCount}/3)</button>
+            <div style={{ display: 'flex', gap: '0.5rem' }}>
+              <button type="button" onClick={() => handleReview(selected.noteId)}>Mark Reviewed ({selected.reviewCount}/3)</button>
+              <button type="button" onClick={() => handleFlag(selected.noteId)}>
+                {selected.isFlagged ? 'Flagged' : 'Flag Outdated'}
+              </button>
+            </div>
           </div>
 
-          <pre style={{ background: '#f7f7f7', padding: '1rem', whiteSpace: 'pre-wrap' }}>
+          <p style={{ fontSize: '0.85rem', color: '#666' }}>Select any text below to attach an inline correction:</p>
+          <pre
+            onMouseUp={handleTextSelect}
+            style={{ background: '#f7f7f7', padding: '1rem', whiteSpace: 'pre-wrap', cursor: 'text' }}
+          >
             {selected.versions[0]?.content}
           </pre>
 
           <h3>Suggest Inline Correction</h3>
           <form onSubmit={handleAddCorrection} style={{ display: 'grid', gap: '0.5rem', marginBottom: '1.5rem' }}>
-            <input placeholder="Exact text to replace" value={anchorText} onChange={(e) => setAnchorText(e.target.value)} required />
+            <input placeholder="Selected text to replace" value={anchorText} onChange={(e) => setAnchorText(e.target.value)} required />
             <input placeholder="Suggested replacement" value={suggestion} onChange={(e) => setSuggestion(e.target.value)} required />
             <input placeholder="Reason for correction" value={reason} onChange={(e) => setReason(e.target.value)} required />
             <button type="submit">Submit Correction</button>
@@ -198,7 +252,7 @@ export default function NotesPage() {
 
           <h3>Corrections ({selected.corrections.length})</h3>
           {selected.corrections.map((c) => (
-            <div key={c.correctionId} style={{ borderTop: '1px solid #eee', padding: '0.5rem 0' }}>
+            <div key={c.correctionId} style={{ borderTop: '1px solid #eee', padding: '0.75rem 0' }}>
               <div>
                 <strong>{c.authorHandle}</strong> ({c.status}) — replace &quot;{c.anchorText}&quot; with &quot;{c.suggestion}&quot;
               </div>
@@ -209,6 +263,21 @@ export default function NotesPage() {
                   <button type="button" onClick={() => handleResolve('rejected', c.correctionId)}>Reject</button>
                 </div>
               )}
+
+              {(c.replies ?? []).map((rep) => (
+                <div key={rep.replyId} style={{ marginLeft: '1rem', marginTop: '0.35rem', fontSize: '0.85rem' }}>
+                  <strong>{rep.authorHandle}:</strong> {rep.content}
+                </div>
+              ))}
+              <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.4rem', marginLeft: '1rem' }}>
+                <input
+                  placeholder="Discuss this correction..."
+                  value={replyText[c.correctionId] ?? ''}
+                  onChange={(e) => setReplyText((prev) => ({ ...prev, [c.correctionId]: e.target.value }))}
+                  style={{ flex: 1 }}
+                />
+                <button type="button" onClick={() => handleReplyCorrection(c.correctionId)}>Reply</button>
+              </div>
             </div>
           ))}
 
