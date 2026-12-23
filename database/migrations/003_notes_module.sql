@@ -37,6 +37,14 @@ CREATE TABLE IF NOT EXISTS note_corrections (
   resolved_at TIMESTAMPTZ
 );
 
+CREATE TABLE IF NOT EXISTS note_correction_replies (
+  reply_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  correction_id UUID NOT NULL REFERENCES note_corrections(correction_id) ON DELETE CASCADE,
+  content TEXT NOT NULL,
+  pseudonym_id UUID NOT NULL REFERENCES pseudonyms(pseudonym_id),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE TABLE IF NOT EXISTS note_reviews (
   review_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   note_id UUID NOT NULL REFERENCES notes(note_id) ON DELETE CASCADE,
