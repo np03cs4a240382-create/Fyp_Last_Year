@@ -6,11 +6,13 @@ export interface SessionPayload {
   pseudonymId: string;
   role: UserRole;
   type: 'throwaway' | 'persistent';
+  tokenUse?: 'access' | 'refresh';
   iat: number;
   exp: number;
 }
 
 const JWT_SECRET = process.env.JWT_SECRET || 'dev-jwt-secret-change-in-prod';
+const JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || 'dev-refresh-secret-change-in-prod';
 
 function base64url(input: Buffer | string): string {
   return Buffer.from(input).toString('base64url');
@@ -24,6 +26,7 @@ export function signJwt(
   const now = Math.floor(Date.now() / 1000);
   const fullPayload: SessionPayload = {
     ...payload,
+    tokenUse: payload.tokenUse ?? 'access',
     iat: now,
     exp: now + ttlSeconds,
   };
@@ -31,6 +34,19 @@ export function signJwt(
   const body = base64url(JSON.stringify(fullPayload));
   const sig = createHmac('sha256', secret).update(`${header}.${body}`).digest('base64url');
   return `${header}.${body}.${sig}`;
+}
+
+export function signRefreshJwt(
+  payload: Omit<SessionPayload, 'iat' | 'exp' | 'tokenUse'>,
+  ttlSeconds = 60 * 60 * 24 * 7
+): string {
+  return signJwt({ ...payload, tokenUse: 'refresh' }, ttlSeconds, JWT_REFRESH_SECRET);
+}
+
+export function verifyRefreshJwt(token: string): SessionPayload | null {
+  const payload = verifyJwt(token, JWT_REFRESH_SECRET);
+  if (!payload || payload.tokenUse !== 'refresh') return null;
+  return payload;
 }
 
 export function verifyJwt(token: string, secret = JWT_SECRET): SessionPayload | null {

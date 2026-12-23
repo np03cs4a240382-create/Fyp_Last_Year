@@ -9,7 +9,7 @@ import {
   sealUserRef,
   verifyPassword,
 } from '../crypto/identity.js';
-import { signJwt, type UserRole } from './jwt.js';
+import { signJwt, signRefreshJwt, verifyRefreshJwt, type UserRole } from './jwt.js';
 import { db } from '../store/memory.js';
 
 export const authRouter = Router();
@@ -146,9 +146,15 @@ authRouter.post('/login', (req, res) => {
     role: user.role,
     type: pseudonym.type,
   });
+  const refreshToken = signRefreshJwt({
+    pseudonymId: pseudonym.pseudonymId,
+    role: user.role,
+    type: pseudonym.type,
+  });
 
   res.json({
     token,
+    refreshToken,
     pseudonym: {
       pseudonymId: pseudonym.pseudonymId,
       handle: pseudonym.handle,
@@ -156,4 +162,24 @@ authRouter.post('/login', (req, res) => {
       role: user.role,
     },
   });
+});
+
+authRouter.post('/refresh', (req, res) => {
+  const { refreshToken } = req.body as { refreshToken?: string };
+  if (!refreshToken) {
+    res.status(400).json({ error: 'refreshToken is required' });
+    return;
+  }
+  const payload = verifyRefreshJwt(refreshToken);
+  if (!payload) {
+    res.status(401).json({ error: 'Invalid or expired refresh token' });
+    return;
+  }
+
+  const token = signJwt({
+    pseudonymId: payload.pseudonymId,
+    role: payload.role,
+    type: payload.type,
+  });
+  res.json({ token });
 });

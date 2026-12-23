@@ -20,8 +20,23 @@ describe('Sprint 1 & 2: Identity, Reporting & Moderation (CHUP ids 21-39)', () =
 
     const login = await request(app).post('/api/auth/login').send({ email, password: 'Password123!', pseudonymType });
     expect(login.status).toBe(200);
-    return login.body as { token: string; pseudonym: { pseudonymId: string; handle: string; type: string; role: string } };
+    expect(login.body.refreshToken).toBeTruthy();
+    return login.body as {
+      token: string;
+      refreshToken: string;
+      pseudonym: { pseudonymId: string; handle: string; type: string; role: string };
+    };
   }
+
+  it('refreshes short-lived JWT access tokens and rejects invalid refresh tokens', async () => {
+    const s = await registerAndLogin('np03cs4a240010@heraldcollege.edu.np');
+    const refreshed = await request(app).post('/api/auth/refresh').send({ refreshToken: s.refreshToken });
+    expect(refreshed.status).toBe(200);
+    expect(refreshed.body.token).toBeTruthy();
+
+    const bad = await request(app).post('/api/auth/refresh').send({ refreshToken: s.token });
+    expect(bad.status).toBe(401);
+  });
 
   it('enforces DB-only identity decoupling and supports throwaway + persistent pseudonyms', async () => {
     const s1 = await registerAndLogin('np03cs4a240001@heraldcollege.edu.np', 'student', 'persistent');

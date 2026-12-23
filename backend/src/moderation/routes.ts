@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { randomUUID } from 'crypto';
 import { requireAuth, requireRole, type AuthenticatedRequest } from '../auth/middleware.js';
 import { unsealUserRef } from '../crypto/identity.js';
+import { emitReportStatus } from '../realtime/socket.js';
 import { db, type ReportStatus } from '../store/memory.js';
 
 export const moderationRouter = Router();
@@ -56,6 +57,7 @@ moderationRouter.patch('/reports/:id', requireAuth, requireRole('moderator', 'ad
     createdAt: new Date().toISOString(),
   };
   db.moderationLogs.push(logEntry);
+  emitReportStatus(reportId, report.status);
 
   res.json({ report, logEntry });
 });

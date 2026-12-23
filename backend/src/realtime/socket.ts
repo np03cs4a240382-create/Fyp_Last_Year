@@ -1,0 +1,34 @@
+import { Server as HttpServer } from 'http';
+import { Server as SocketIOServer } from 'socket.io';
+
+let io: SocketIOServer | null = null;
+
+export function initSocket(httpServer: HttpServer, corsOrigin: string): SocketIOServer {
+  io = new SocketIOServer(httpServer, {
+    cors: { origin: corsOrigin, methods: ['GET', 'POST', 'PATCH'] },
+  });
+
+  io.on('connection', (socket) => {
+    socket.on('report:join', (reportId: string) => {
+      if (typeof reportId === 'string' && reportId.trim()) {
+        socket.join(`report:${reportId}`);
+      }
+    });
+
+    socket.on('report:leave', (reportId: string) => {
+      if (typeof reportId === 'string' && reportId.trim()) {
+        socket.leave(`report:${reportId}`);
+      }
+    });
+  });
+
+  return io;
+}
+
+export function emitReportReply(reportId: string, reply: unknown): void {
+  io?.to(`report:${reportId}`).emit('report:reply', reply);
+}
+
+export function emitReportStatus(reportId: string, status: string): void {
+  io?.to(`report:${reportId}`).emit('report:status', { reportId, status });
+}

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { randomUUID } from 'crypto';
 import { requireAuth, type AuthenticatedRequest } from '../auth/middleware.js';
+import { emitReportReply } from '../realtime/socket.js';
 import { db, type ReportCategory } from '../store/memory.js';
 
 export const reportsRouter = Router();
@@ -99,6 +100,10 @@ reportsRouter.post('/:id/replies', requireAuth, (req: AuthenticatedRequest, res)
     createdAt: new Date().toISOString(),
   };
   db.replies.set(replyId, reply);
+  emitReportReply(reportId, {
+    ...reply,
+    authorHandle: db.pseudonyms.get(reply.pseudonymId)?.handle ?? 'Anonymous',
+  });
   res.status(201).json(reply);
 });
 
