@@ -1,4 +1,4 @@
-# Decision: identity decoupling model (CHUP id 8)
+# Decision: identity decoupling model
 
 Status: **Proposed**, waiting for supervisor check (Sarayu Gautam)
 Owner: Nishan Gurung

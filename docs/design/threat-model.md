@@ -1,4 +1,4 @@
-# Threat Model v1 (STRIDE) — Chupchap (CHUP id 15)
+# Threat Model v1 (STRIDE) — Chupchap
 
 **Scope:** Identity-decoupling layer, JWT sessions, reporting module, and authorised identity-reveal path.  
 **Decision Reference:** [01-identity-decoupling-model.md](decisions/01-identity-decoupling-model.md)
@@ -24,7 +24,7 @@
 | **T**ampering | `pseudonyms.sealed_user_ref` | DB attacker alters ciphertext to point to a different user. | AES-256-GCM provides authenticated encryption (auth tag verified on decrypt; tampered ciphertext throws). | Implemented (`backend/src/crypto/identity.ts`) |
 | **R**epudiation | Moderation & Reveal | Moderator hides a report or reveals a user without leaving a record. | Every moderation action and reveal writes a mandatory `moderation_logs` entry with actor, target, reason, and timestamp. | Implemented (`backend/src/moderation/routes.ts`) |
 | **I**nformation Disclosure | `pseudonyms` & `reports` | DB-only read exposes which real user wrote a report. | No plain `user_id` column on `pseudonyms` or content tables; `identity_hash` uses keyed HMAC (`identity_key` outside DB); `sealed_user_ref` encrypted with `reveal_key` outside DB; RLS enabled. | Implemented (`001_identity_and_access.sql`) |
-| **D**enial of Service | OTP Verification | Brute-force guessing of 6-digit OTP codes or flooding endpoints. | OTP attempts capped at 5 per code with 10-minute expiry. API rate limiting planned in Sprint 5 hardening (CHUP id 62). | Partial (`backend/src/auth/routes.ts`) |
+| **D**enial of Service | OTP Verification | Brute-force guessing of 6-digit OTP codes or flooding endpoints. | OTP attempts capped at 5 per code with 10-minute expiry. API rate limiting planned in final security hardening. | Partial (`backend/src/auth/routes.ts`) |
 | **E**levation of Privilege | Moderation & Reveal | A student calls moderator endpoints, or one moderator unilaterally reveals an identity. | `requireRole` middleware blocks non-moderators (`403`); reveal endpoint requires `admin`/`staff` plus a distinct second approver (`approverPseudonymId !== actor`). | Implemented (`backend/src/auth/middleware.ts`, `moderation/routes.ts`) |
 
 ## 4. Residual Risks & Limitations

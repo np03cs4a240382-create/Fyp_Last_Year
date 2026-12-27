@@ -13,6 +13,20 @@ interface FlaggedReport {
   authorHandle: string;
 }
 
+interface FlaggedReply {
+  replyId: string;
+  reportId: string;
+  content: string;
+  authorHandle: string;
+}
+
+interface FlaggedNote {
+  noteId: string;
+  title: string;
+  moduleCode: string;
+  authorHandle: string;
+}
+
 interface ModerationLog {
   logId: string;
   actionType: string;
@@ -23,6 +37,8 @@ interface ModerationLog {
 
 export default function ModerationPage() {
   const [reports, setReports] = useState<FlaggedReport[]>([]);
+  const [replies, setReplies] = useState<FlaggedReply[]>([]);
+  const [notes, setNotes] = useState<FlaggedNote[]>([]);
   const [logs, setLogs] = useState<ModerationLog[]>([]);
   const [revealPseudonymId, setRevealPseudonymId] = useState('');
   const [approverId, setApproverId] = useState('');
@@ -34,6 +50,8 @@ export default function ModerationPage() {
     try {
       const data = await apiFetch('/api/moderation/flagged');
       setReports(data.reports ?? []);
+      setReplies(data.replies ?? []);
+      setNotes(data.notes ?? []);
       setLogs(data.logs ?? []);
     } catch (err) {
       setError((err as Error).message);
@@ -54,6 +72,23 @@ export default function ModerationPage() {
       await apiFetch(`/api/moderation/reports/${reportId}`, {
         method: 'PATCH',
         body: JSON.stringify({ action, status, reason: `Moderator ${action}${status ? ` (${status})` : ''}` }),
+      });
+      await loadFlagged();
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }
+
+  async function takeItemAction(
+    kind: 'replies' | 'notes',
+    id: string,
+    action: 'hide' | 'dismiss' | 'escalate'
+  ) {
+    setError('');
+    try {
+      await apiFetch(`/api/moderation/${kind}/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ action, reason: `Moderator ${action} on ${kind}` }),
       });
       await loadFlagged();
     } catch (err) {
@@ -105,6 +140,36 @@ export default function ModerationPage() {
           </article>
         ))}
       </div>
+
+      <section style={{ marginTop: '2rem', paddingTop: '1rem', borderTop: '1px solid #ddd' }}>
+        <h2>Flagged Replies ({replies.length})</h2>
+        {replies.map((rep) => (
+          <article key={rep.replyId} style={{ border: '1px solid #ddd', padding: '0.75rem', borderRadius: '8px', marginBottom: '0.5rem' }}>
+            <small>{rep.authorHandle} · Report {rep.reportId}</small>
+            <p style={{ margin: '0.4rem 0' }}>{rep.content}</p>
+            <div style={{ display: 'flex', gap: '0.5rem' }}>
+              <button type="button" onClick={() => takeItemAction('replies', rep.replyId, 'dismiss')}>Dismiss</button>
+              <button type="button" onClick={() => takeItemAction('replies', rep.replyId, 'hide')}>Hide</button>
+              <button type="button" onClick={() => takeItemAction('replies', rep.replyId, 'escalate')}>Escalate</button>
+            </div>
+          </article>
+        ))}
+      </section>
+
+      <section style={{ marginTop: '2rem', paddingTop: '1rem', borderTop: '1px solid #ddd' }}>
+        <h2>Flagged Notes ({notes.length})</h2>
+        {notes.map((n) => (
+          <article key={n.noteId} style={{ border: '1px solid #ddd', padding: '0.75rem', borderRadius: '8px', marginBottom: '0.5rem' }}>
+            <small>{n.moduleCode} · {n.authorHandle}</small>
+            <h3 style={{ margin: '0.4rem 0' }}>{n.title}</h3>
+            <div style={{ display: 'flex', gap: '0.5rem' }}>
+              <button type="button" onClick={() => takeItemAction('notes', n.noteId, 'dismiss')}>Dismiss</button>
+              <button type="button" onClick={() => takeItemAction('notes', n.noteId, 'hide')}>Hide</button>
+              <button type="button" onClick={() => takeItemAction('notes', n.noteId, 'escalate')}>Escalate</button>
+            </div>
+          </article>
+        ))}
+      </section>
 
       <section style={{ marginTop: '2rem', paddingTop: '1rem', borderTop: '1px solid #ddd' }}>
         <h2>Authorised Identity Reveal (Admin / Staff)</h2>
