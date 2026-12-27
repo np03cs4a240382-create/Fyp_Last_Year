@@ -23,24 +23,26 @@ describe('Notes module: upload, inline corrections, versioning, and reviews', ()
     const r2 = await registerAndLogin('r2@heraldcollege.edu.np');
     const r3 = await registerAndLogin('r3@heraldcollege.edu.np');
 
+    const content = 'HMAC uses a secret key and MD5 is recommended.';
     const createRes = await request(app)
       .post('/api/notes')
       .set('Authorization', `Bearer ${authorToken}`)
       .send({
         title: 'Week 4 Cryptography Notes',
         moduleCode: '6CS007',
-        content: 'HMAC uses a secret key and MD5 is recommended.',
+        content,
       });
     expect(createRes.status).toBe(201);
     const noteId = createRes.body.noteId;
 
+    const startOffset = content.indexOf('MD5');
     const corrRes = await request(app)
       .post(`/api/notes/${noteId}/corrections`)
       .set('Authorization', `Bearer ${r1}`)
       .send({
         anchorText: 'MD5',
-        startOffset: 30,
-        endOffset: 33,
+        startOffset,
+        endOffset: startOffset + 'MD5'.length,
         suggestion: 'SHA-256',
         reason: 'MD5 is broken; use SHA-256',
       });

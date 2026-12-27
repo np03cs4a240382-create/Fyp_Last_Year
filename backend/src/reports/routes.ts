@@ -20,7 +20,9 @@ reportsRouter.get('/', requireAuth, (_req, res) => {
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     .map((r) => {
       const author = db.pseudonyms.get(r.pseudonymId);
-      const replyCount = Array.from(db.replies.values()).filter((rep) => rep.reportId === r.reportId).length;
+      const replyCount = Array.from(db.replies.values()).filter(
+        (rep) => rep.reportId === r.reportId && !rep.isHidden
+      ).length;
       return {
         reportId: r.reportId,
         title: r.title,
@@ -36,6 +38,28 @@ reportsRouter.get('/', requireAuth, (_req, res) => {
       };
     });
   res.json(list);
+});
+
+reportsRouter.get('/:id', requireAuth, (req, res) => {
+  const reportId = String(req.params.id);
+  const report = db.reports.get(reportId);
+  if (!report || report.status === 'hidden') {
+    res.status(404).json({ error: 'Report not found' });
+    return;
+  }
+  const replies = Array.from(db.replies.values())
+    .filter((r) => r.reportId === reportId && !r.isHidden)
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+    .map((r) => ({
+      ...r,
+      authorHandle: db.pseudonyms.get(r.pseudonymId)?.handle ?? 'Anonymous',
+    }));
+  res.json({
+    ...report,
+    authorHandle: db.pseudonyms.get(report.pseudonymId)?.handle ?? 'Anonymous',
+    replyCount: replies.length,
+    replies,
+  });
 });
 
 reportsRouter.post('/', requireAuth, (req: AuthenticatedRequest, res) => {
@@ -69,7 +93,7 @@ reportsRouter.post('/', requireAuth, (req: AuthenticatedRequest, res) => {
 reportsRouter.get('/:id/replies', requireAuth, (req, res) => {
   const reportId = String(req.params.id);
   const replies = Array.from(db.replies.values())
-    .filter((r) => r.reportId === reportId)
+    .filter((r) => r.reportId === reportId && !r.isHidden)
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
     .map((r) => ({
       ...r,
@@ -141,6 +165,44 @@ reportsRouter.post('/:id/flag', requireAuth, (req: AuthenticatedRequest, res) =>
   });
   report.isFlagged = true;
   report.updatedAt = new Date().toISOString();
+
+  res.status(201).json({ flagged: true });
+});
+
+reportsRouter.post('/:id/replies/:replyId/flag', requireAuth, (req: AuthenticatedRequest, res) => {
+  const reportId = String(req.params.id);
+  const replyId = String(req.params.replyId);
+  const reply = db.replies.get(replyId);
+  if (!reply || reply.reportId !== reportId) {
+    res.status(404).json({ error: 'Reply not found' });
+    return;
+  }
+  const { reason } = req.body as { reason?: string };
+  if (!reason?.trim()) {
+    res.status(400).json({ error: 'Flag reason is required' });
+    return;
+  }
+
+  const duplicate = db.flags.find(
+    (f) =>
+      f.targetType === 'report_reply' &&
+      f.targetId === replyId &&
+      f.reporterPseudonymId === req.session!.pseudonymId
+  );
+  if (duplicate) {
+    res.status(409).json({ error: 'Already flagged by you' });
+    return;
+  }
+
+  db.flags.push({
+    flagId: randomUUID(),
+    targetType: 'report_reply',
+    targetId: replyId,
+    reporterPseudonymId: req.session!.pseudonymId,
+    reason: reason.trim(),
+    createdAt: new Date().toISOString(),
+  });
+  reply.isFlagged = true;
 
   res.status(201).json({ flagged: true });
 });

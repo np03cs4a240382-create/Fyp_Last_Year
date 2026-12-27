@@ -3,7 +3,7 @@ import request from 'supertest';
 import { createApp } from './app.js';
 import { db, resetDb } from './store/memory.js';
 
-describe('Sprint 1 & 2: Identity, Reporting & Moderation (CHUP ids 21-39)', () => {
+describe('Identity, reporting, and moderation flows', () => {
   const app = createApp();
 
   beforeEach(() => {
@@ -11,9 +11,15 @@ describe('Sprint 1 & 2: Identity, Reporting & Moderation (CHUP ids 21-39)', () =
   });
 
   async function registerAndLogin(email: string, role: 'student' | 'moderator' | 'admin' = 'student', pseudonymType: 'persistent' | 'throwaway' = 'persistent') {
-    const reg = await request(app).post('/api/auth/register').send({ email, password: 'Password123!', role });
+    const reg = await request(app).post('/api/auth/register').send({ email, password: 'Password123!' });
     expect(reg.status).toBe(201);
     const otp = reg.body.devOtpCode;
+
+    // Assign elevated roles in the store directly (public registration only creates students)
+    if (role !== 'student') {
+      const user = Array.from(db.users.values()).find((u) => u.email === email.toLowerCase());
+      if (user) user.role = role;
+    }
 
     const ver = await request(app).post('/api/auth/verify-otp').send({ email, code: otp });
     expect(ver.status).toBe(200);
@@ -27,6 +33,31 @@ describe('Sprint 1 & 2: Identity, Reporting & Moderation (CHUP ids 21-39)', () =
       pseudonym: { pseudonymId: string; handle: string; type: string; role: string };
     };
   }
+
+  it('prevents self-registering as admin and rejects throwaway token after logout', async () => {
+    const reg = await request(app)
+      .post('/api/auth/register')
+      .send({ email: 'sneaky@heraldcollege.edu.np', password: 'Password123!', role: 'admin' });
+    expect(reg.status).toBe(201);
+    const user = Array.from(db.users.values()).find((u) => u.email === 'sneaky@heraldcollege.edu.np')!;
+    expect(user.role).toBe('student');
+
+    await request(app).post('/api/auth/verify-otp').send({ email: 'sneaky@heraldcollege.edu.np', code: reg.body.devOtpCode });
+    const login = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'sneaky@heraldcollege.edu.np', password: 'Password123!', pseudonymType: 'throwaway' });
+    const { token, refreshToken, pseudonym } = login.body;
+
+    const out = await request(app)
+      .post('/api/auth/logout')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ refreshToken });
+    expect(out.status).toBe(200);
+    expect(db.pseudonyms.get(pseudonym.pseudonymId)?.isActive).toBe(false);
+
+    const afterLogout = await request(app).get('/api/reports').set('Authorization', `Bearer ${token}`);
+    expect(afterLogout.status).toBe(401);
+  });
 
   it('refreshes short-lived JWT access tokens and rejects invalid refresh tokens', async () => {
     const s = await registerAndLogin('np03cs4a240010@heraldcollege.edu.np');
@@ -48,7 +79,7 @@ describe('Sprint 1 & 2: Identity, Reporting & Moderation (CHUP ids 21-39)', () =
       .send({ title: 'Broken projector', description: 'LT-02 projector flickers', category: 'facilities' });
     expect(reportRes.status).toBe(201);
 
-    // CHUP id 30: DB-only inspection of reports & pseudonyms must not expose userId or email
+    // DB-only inspection of reports and pseudonyms must not expose userId or email
     const storedReport = db.reports.get(reportRes.body.reportId)!;
     expect(JSON.stringify(storedReport)).not.toContain('np03cs4a240001');
     const storedPseudo = db.pseudonyms.get(s2.pseudonym.pseudonymId)!;

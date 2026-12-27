@@ -11,6 +11,7 @@ const REVIEW_THRESHOLD = 3;
 // List all notes with version info and peer-review signals
 notesRouter.get('/', requireAuth, (_req, res) => {
   const list = Array.from(db.notes.values())
+    .filter((n) => !n.isHidden)
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     .map((n) => {
       const latestVersion = db.noteVersions.find(
@@ -77,7 +78,7 @@ notesRouter.post('/', requireAuth, (req: AuthenticatedRequest, res) => {
 notesRouter.get('/:id', requireAuth, (req, res) => {
   const noteId = String(req.params.id);
   const note = db.notes.get(noteId);
-  if (!note) {
+  if (!note || note.isHidden) {
     res.status(404).json({ error: 'Note not found' });
     return;
   }
@@ -139,6 +140,18 @@ notesRouter.post('/:id/corrections', requireAuth, (req: AuthenticatedRequest, re
     !reason?.trim()
   ) {
     res.status(400).json({ error: 'Valid anchorText, offsets, suggestion, and reason are required' });
+    return;
+  }
+
+  const currentVer = db.noteVersions.find(
+    (v) => v.noteId === noteId && v.versionNumber === note.currentVersion
+  );
+  const currentContent = currentVer?.content ?? '';
+  if (
+    endOffset > currentContent.length ||
+    currentContent.slice(startOffset, endOffset) !== anchorText
+  ) {
+    res.status(400).json({ error: 'Anchor offsets do not match text in current note version' });
     return;
   }
 
@@ -216,9 +229,10 @@ notesRouter.patch('/:id/corrections/:correctionId', requireAuth, (req: Authentic
   }
 
   const now = new Date().toISOString();
-  correction.status = decision;
-  correction.resolvedByPseudonymId = req.session!.pseudonymId;
-  correction.resolvedAt = now;
+  if (correction.status !== 'open') {
+    res.status(409).json({ error: 'Correction has already been resolved' });
+    return;
+  }
 
   let newVersion = null;
   if (decision === 'accepted') {
@@ -226,6 +240,14 @@ notesRouter.patch('/:id/corrections/:correctionId', requireAuth, (req: Authentic
       (v) => v.noteId === noteId && v.versionNumber === note.currentVersion
     );
     const oldContent = currentVer?.content ?? '';
+    if (
+      correction.versionNumber !== note.currentVersion ||
+      oldContent.slice(correction.startOffset, correction.endOffset) !== correction.anchorText
+    ) {
+      res.status(409).json({ error: 'Note has changed since this correction was submitted; anchor no longer matches' });
+      return;
+    }
+
     const updatedContent =
       oldContent.slice(0, correction.startOffset) +
       correction.suggestion +
@@ -245,6 +267,10 @@ notesRouter.patch('/:id/corrections/:correctionId', requireAuth, (req: Authentic
     };
     db.noteVersions.push(newVersion);
   }
+
+  correction.status = decision;
+  correction.resolvedByPseudonymId = req.session!.pseudonymId;
+  correction.resolvedAt = now;
 
   res.json({ correction, newVersion, currentVersion: note.currentVersion });
 });
