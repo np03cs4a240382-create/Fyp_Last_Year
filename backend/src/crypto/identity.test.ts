@@ -8,7 +8,7 @@ import {
   verifyPassword,
 } from './identity.js';
 
-describe('Identity decoupling crypto (CHUP id 22, id 30)', () => {
+describe('Identity decoupling crypto', () => {
   it('accepts only Herald College email domain', () => {
     expect(isAllowedCollegeEmail('np03cs4a240382@heraldcollege.edu.np')).toBe(true);
     expect(isAllowedCollegeEmail('student@gmail.com')).toBe(false);

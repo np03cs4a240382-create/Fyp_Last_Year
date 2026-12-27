@@ -16,17 +16,12 @@ export function isAllowedCollegeEmail(email: string, domain = 'heraldcollege.edu
   return norm.endsWith(`@${domain}`) && norm.indexOf('@') > 0;
 }
 
-/**
- * Keyed HMAC-SHA256 for persistent pseudonym identity_hash (CHUP id 8, 22).
- */
+// Keyed HMAC-SHA256 for persistent pseudonym identity_hash.
 export function computeIdentityHash(email: string, identityKey = DEFAULT_IDENTITY_KEY): string {
   return createHmac('sha256', identityKey).update(normaliseEmail(email)).digest('hex');
 }
 
-/**
- * AES-256-GCM encryption for sealed_user_ref (CHUP id 8).
- * Uses reveal_key, separate from identity_key.
- */
+// AES-256-GCM encryption for sealed_user_ref using a separate reveal key.
 export function sealUserRef(userId: string, revealKey = DEFAULT_REVEAL_KEY): string {
   const key = deriveAesKey(revealKey);
   const iv = randomBytes(12);

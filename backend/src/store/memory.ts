@@ -40,6 +40,7 @@ export interface ReportReplyRecord {
   content: string;
   pseudonymId: string;
   isFlagged: boolean;
+  isHidden?: boolean;
   createdAt: string;
 }
 
@@ -71,6 +72,7 @@ export interface NoteRecord {
   currentVersion: number;
   pseudonymId: string;
   isFlagged: boolean;
+  isHidden?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -123,6 +125,7 @@ export const db = {
   flags: [] as AbuseFlagRecord[],
   moderationLogs: [] as ModerationLogRecord[],
   otpCodes: new Map<string, { code: string; expiresAt: number; attempts: number }>(),
+  revokedTokens: new Set<string>(),
   notes: new Map<string, NoteRecord>(),
   noteVersions: [] as NoteVersionRecord[],
   noteCorrections: new Map<string, NoteCorrectionRecord>(),
@@ -138,6 +141,7 @@ export function resetDb(): void {
   db.flags = [];
   db.moderationLogs = [];
   db.otpCodes.clear();
+  db.revokedTokens.clear();
   db.notes.clear();
   db.noteVersions = [];
   db.noteCorrections.clear();

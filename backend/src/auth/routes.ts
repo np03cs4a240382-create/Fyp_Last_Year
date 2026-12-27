@@ -9,15 +9,20 @@ import {
   sealUserRef,
   verifyPassword,
 } from '../crypto/identity.js';
-import { signJwt, signRefreshJwt, verifyRefreshJwt, type UserRole } from './jwt.js';
+import { signJwt, signRefreshJwt, verifyRefreshJwt } from './jwt.js';
+import { requireAuth, type AuthenticatedRequest } from './middleware.js';
 import { db } from '../store/memory.js';
 
 export const authRouter = Router();
 
 authRouter.post('/register', (req, res) => {
-  const { email, password, role } = req.body as { email?: string; password?: string; role?: UserRole };
+  const { email, password } = req.body as { email?: string; password?: string };
   if (!email || !password) {
     res.status(400).json({ error: 'Email and password are required' });
+    return;
+  }
+  if (password.length < 8) {
+    res.status(400).json({ error: 'Password must be at least 8 characters' });
     return;
   }
   if (!isAllowedCollegeEmail(email)) {
@@ -31,12 +36,13 @@ authRouter.post('/register', (req, res) => {
     return;
   }
 
+  // Public registration always creates a student account
   const userId = randomUUID();
   db.users.set(userId, {
     userId,
     email: norm,
     passwordHash: hashPassword(password),
-    role: role && ['student', 'moderator', 'admin', 'staff'].includes(role) ? role : 'student',
+    role: 'student',
     isVerified: false,
     createdAt: new Date().toISOString(),
   });
@@ -170,9 +176,18 @@ authRouter.post('/refresh', (req, res) => {
     res.status(400).json({ error: 'refreshToken is required' });
     return;
   }
+  if (db.revokedTokens.has(refreshToken)) {
+    res.status(401).json({ error: 'Refresh token has been revoked' });
+    return;
+  }
   const payload = verifyRefreshJwt(refreshToken);
   if (!payload) {
     res.status(401).json({ error: 'Invalid or expired refresh token' });
+    return;
+  }
+  const pseudonym = db.pseudonyms.get(payload.pseudonymId);
+  if (pseudonym && !pseudonym.isActive) {
+    res.status(401).json({ error: 'Pseudonym session is no longer active' });
     return;
   }
 
@@ -182,4 +197,21 @@ authRouter.post('/refresh', (req, res) => {
     type: payload.type,
   });
   res.json({ token });
+});
+
+authRouter.post('/logout', requireAuth, (req: AuthenticatedRequest, res) => {
+  const authHeader = req.headers.authorization;
+  const accessToken = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : undefined;
+  const { refreshToken } = req.body as { refreshToken?: string };
+
+  if (accessToken) db.revokedTokens.add(accessToken);
+  if (refreshToken) db.revokedTokens.add(refreshToken);
+
+  // Throwaway pseudonyms cannot be reused after logout
+  const pseudonym = db.pseudonyms.get(req.session!.pseudonymId);
+  if (pseudonym && pseudonym.type === 'throwaway') {
+    pseudonym.isActive = false;
+  }
+
+  res.json({ loggedOut: true });
 });

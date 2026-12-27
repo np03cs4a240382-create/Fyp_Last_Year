@@ -20,7 +20,7 @@ function base64url(input: Buffer | string): string {
 
 export function signJwt(
   payload: Omit<SessionPayload, 'iat' | 'exp'>,
-  ttlSeconds = 900, // 15 minutes short-lived token (CHUP id 24)
+  ttlSeconds = 900, // 15 min access token
   secret = JWT_SECRET
 ): string {
   const now = Math.floor(Date.now() / 1000);
