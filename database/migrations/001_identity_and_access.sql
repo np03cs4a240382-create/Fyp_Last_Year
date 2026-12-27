@@ -1,6 +1,5 @@
--- Sprint 1: Identity & Access (CHUP ids 21, 27, 29)
--- Follows 01-identity-decoupling-model.md:
---   No plain user_id on PSEUDONYM; uses sealed_user_ref (AES-256-GCM) and keyed HMAC identity_hash.
+-- Identity and access tables: no plain user_id on pseudonyms;
+-- uses AES-256-GCM sealed_user_ref and keyed HMAC-SHA256 identity_hash.
 
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 
@@ -38,7 +37,7 @@ CREATE TABLE IF NOT EXISTS moderation_logs (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Row-Level Security separating identity data from content (CHUP id 27)
+-- Row-Level Security separating identity data from content
 ALTER TABLE users ENABLE ROW LEVEL SECURITY;
 ALTER TABLE pseudonyms ENABLE ROW LEVEL SECURITY;
 ALTER TABLE moderation_logs ENABLE ROW LEVEL SECURITY;

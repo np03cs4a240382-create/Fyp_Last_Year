@@ -7,6 +7,7 @@ CREATE TABLE IF NOT EXISTS notes (
   current_version INT NOT NULL DEFAULT 1,
   pseudonym_id UUID NOT NULL REFERENCES pseudonyms(pseudonym_id),
   is_flagged BOOLEAN NOT NULL DEFAULT FALSE,
+  is_hidden BOOLEAN NOT NULL DEFAULT FALSE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );

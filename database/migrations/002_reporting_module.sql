@@ -1,5 +1,4 @@
--- Sprint 2: Reporting Module (CHUP id 32)
--- Content tables reference pseudonym_id ONLY, never user_id.
+-- Reporting tables: content tables reference pseudonym_id only, never user_id.
 
 CREATE TABLE IF NOT EXISTS reports (
   report_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -19,6 +18,7 @@ CREATE TABLE IF NOT EXISTS report_replies (
   content TEXT NOT NULL,
   pseudonym_id UUID NOT NULL REFERENCES pseudonyms(pseudonym_id),
   is_flagged BOOLEAN NOT NULL DEFAULT FALSE,
+  is_hidden BOOLEAN NOT NULL DEFAULT FALSE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
